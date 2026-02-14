@@ -1,37 +1,80 @@
 use dioxus::prelude::*;
+use std::collections::HashMap;
 
-const FAVICON: Asset = asset!("/assets/favicon.ico");
-const MAIN_CSS: Asset = asset!("/assets/main.css");
-const HEADER_SVG: Asset = asset!("/assets/header.svg");
-const TAILWIND_CSS: Asset = asset!("/assets/tailwind.css");
+mod state;
+use state::*;
 
 fn main() {
-    dioxus::launch(App);
+    dioxus::launch(app);
 }
 
-#[component]
-fn App() -> Element {
-    rsx! {
-        document::Link { rel: "icon", href: FAVICON }
-        document::Link { rel: "stylesheet", href: MAIN_CSS } document::Link { rel: "stylesheet", href: TAILWIND_CSS }
-        Hero {}
+fn app() -> Element {
+    let store = use_store(|| {
+        let mut scores = HashMap::new();
+        scores.insert("Alice".into(), 0);
+        scores.insert("Bob".into(), 0);
 
+        AppState {
+            tasks: vec![
+                Task { title: "Learn Stores".into(), done: false },
+                Task { title: "Stop Overthinking".into(), done: false },
+            ],
+            scores,
+        }
+    });
+
+    rsx! {
+        h1 { "Stores & Collections (Dioxus 0.7)" }
+
+        TaskList { store: store.clone() }
+        ScoreBoard { store: store.clone() }
     }
 }
 
 #[component]
-pub fn Hero() -> Element {
+fn TaskList(store: Store<AppState>) -> Element {
+    let tasks = store.read().tasks.clone();
+
     rsx! {
-        div {
-            id: "hero",
-            img { src: HEADER_SVG, id: "header" }
-            div { id: "links",
-                a { href: "https://dioxuslabs.com/learn/0.7/", "📚 Learn Dioxus" }
-                a { href: "https://dioxuslabs.com/awesome", "🚀 Awesome Dioxus" }
-                a { href: "https://github.com/dioxus-community/", "📡 Community Libraries" }
-                a { href: "https://github.com/DioxusLabs/sdk", "⚙️ Dioxus Development Kit" }
-                a { href: "https://marketplace.visualstudio.com/items?itemName=DioxusLabs.dioxus", "💫 VSCode Extension" }
-                a { href: "https://discord.gg/XgGxMSkvUM", "👋 Community Discord" }
+        h2 { "Tasks" }
+        ul {
+            for (i , task) in tasks.iter().enumerate() {
+                li { key: "{i}",
+                    input {
+                        r#type: "checkbox",
+                        checked: task.done,
+                        onclick: move |_| {
+                            let current = store.read().tasks[i].done;
+                            // read guard drops here
+                            // Step 2: write after
+                            store.write().tasks[i].done = !current;
+                        },
+                    }
+                    "{task.title}"
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn ScoreBoard(store: Store<AppState>) -> Element {
+    let scores = store.read().scores.clone();
+
+    rsx! {
+        h2 { "Scores" }
+        ul {
+            for (name , score) in scores.into_iter() {
+                li { key: "{name}",
+                    "{name}: {score}"
+                    button {
+                        onclick: move |_| {
+                            let current = *store.read().scores.get(&name).unwrap();
+                            store.write().scores.insert(name.clone(), current + 1);
+                        },
+                        " +1 "
+                    }
+                }
             }
         }
     }
